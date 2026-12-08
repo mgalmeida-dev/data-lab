@@ -1,3 +1,13 @@
+-- Snowflake / dbt Bootcamp: manual setup reconstruction
+-- Reference: Complete dbt Bootcamp Zero to Hero, Zoltan Toth.
+-- Reconstructed from course setup and recorded validation; not an exact query-history export.
+-- Public key placeholders must be replaced with the respective public key body (no PEM headers).
+-- Never insert private keys or passphrases here.
+-- Review permissions and existing objects before running. COPY INTO loads data;
+-- IF NOT EXISTS does not update existing users or objects.
+-- Grants follow the course reference except for documented manual adjustments.
+-- This script has not been re-executed or independently tested.
+
 -- ============================================================
 -- Step 1: Importing Raw Tables
 -- ============================================================
@@ -5,9 +15,8 @@
 CREATE WAREHOUSE IF NOT EXISTS COMPUTE_WH;
 USE WAREHOUSE COMPUTE_WH;
 
-DROP DATABASE IF EXISTS AIRBNB CASCADE;
 
-CREATE DATABASE AIRBNB;
+CREATE DATABASE IF NOT EXISTS AIRBNB;
 
 CREATE SCHEMA IF NOT EXISTS AIRBNB.RAW;
 CREATE SCHEMA IF NOT EXISTS AIRBNB.DEV;
@@ -16,7 +25,7 @@ USE DATABASE AIRBNB;
 USE SCHEMA RAW;
 
 -- Create our three tables and import the data from S3
-CREATE OR REPLACE TABLE raw_listings
+CREATE TABLE IF NOT EXISTS raw_listings
                     (id integer,
                      listing_url string,
                      name string,
@@ -41,7 +50,7 @@ COPY INTO raw_listings (id,
                     FIELD_OPTIONALLY_ENCLOSED_BY = '"');
 
 
-CREATE OR REPLACE TABLE raw_reviews
+CREATE TABLE IF NOT EXISTS raw_reviews
                     (listing_id integer,
                      date datetime,
                      reviewer_name string,
@@ -54,7 +63,7 @@ COPY INTO raw_reviews (listing_id, date, reviewer_name, comments, sentiment)
                     FIELD_OPTIONALLY_ENCLOSED_BY = '"');
 
 
-CREATE OR REPLACE TABLE raw_hosts
+CREATE TABLE IF NOT EXISTS raw_hosts
                     (id integer,
                      name string,
                      is_superhost string,
@@ -73,28 +82,19 @@ COPY INTO raw_hosts (id, name, is_superhost, created_at, updated_at)
 USE ROLE ACCOUNTADMIN;
 
 -- Create the `transform` role
-DROP ROLE IF EXISTS TRANSFORM;
-CREATE ROLE TRANSFORM;
+
+CREATE ROLE IF NOT EXISTS TRANSFORM;
 GRANT ROLE TRANSFORM TO ROLE ACCOUNTADMIN;
 
 -- Create the default warehouse if necessary
 GRANT OPERATE ON WAREHOUSE COMPUTE_WH TO ROLE TRANSFORM;
 
 -- Create the `dbt` user and assign to role
-DROP USER IF EXISTS dbt;
+
 CREATE USER IF NOT EXISTS dbt
   LOGIN_NAME='dbt'
   TYPE=SERVICE
-  RSA_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz9xdOiVW1i9sSt5HpXBP
-y4EA9Fg6Eg3VrpVTAEVzg66k1hXv+ou6/kSR7CvHCP3sFgtUicbEYU7sTN2ovKeQ
-H8kJLWJzt5BX7jjNFxsWBJmWWHTxn5IF8x5qaBVzGYeDM7Sh2LUIEYqBEJ0e70Cs
-1FtglAICc9fScBUlzH9WCzgIFry0oLxwkmbLM7GFl2+v3996270cAN3zYhMoTC2i
-wASqFY+PayKtI2+/8DgG9qO02w53xdVK8wiDcigHOa6EwsGQhjWOFMyc8KTQhwMm
-nkCk6AJrt/olo25pkQ1FzFav85TSgi4niqpEc7YAVsG7tIeJNlyY7aIx2lVwtKGF
-EQIDAQAB
------END PUBLIC KEY-----
-"
+  RSA_PUBLIC_KEY='<DBT_RSA_PUBLIC_KEY>'
   DEFAULT_ROLE=TRANSFORM
   DEFAULT_WAREHOUSE='COMPUTE_WH'
   DEFAULT_NAMESPACE='AIRBNB.RAW'
@@ -113,23 +113,14 @@ GRANT ALL ON FUTURE TABLES IN SCHEMA AIRBNB.RAW to ROLE TRANSFORM;
 -- Create the user and permissions for Preset.io
 USE ROLE ACCOUNTADMIN;
 
-DROP ROLE IF EXISTS REPORTER;
-CREATE ROLE REPORTER;
 
-DROP USER IF EXISTS PRESET;
-CREATE USER PRESET
+CREATE ROLE IF NOT EXISTS REPORTER;
+
+
+CREATE USER IF NOT EXISTS PRESET
   LOGIN_NAME='preset'
   TYPE=SERVICE
-  RSA_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz9xdOiVW1i9sSt5HpXBP
-y4EA9Fg6Eg3VrpVTAEVzg66k1hXv+ou6/kSR7CvHCP3sFgtUicbEYU7sTN2ovKeQ
-H8kJLWJzt5BX7jjNFxsWBJmWWHTxn5IF8x5qaBVzGYeDM7Sh2LUIEYqBEJ0e70Cs
-1FtglAICc9fScBUlzH9WCzgIFry0oLxwkmbLM7GFl2+v3996270cAN3zYhMoTC2i
-wASqFY+PayKtI2+/8DgG9qO02w53xdVK8wiDcigHOa6EwsGQhjWOFMyc8KTQhwMm
-nkCk6AJrt/olo25pkQ1FzFav85TSgi4niqpEc7YAVsG7tIeJNlyY7aIx2lVwtKGF
-EQIDAQAB
------END PUBLIC KEY-----
-"
+  RSA_PUBLIC_KEY='<PRESET_RSA_PUBLIC_KEY>'
   DEFAULT_WAREHOUSE='COMPUTE_WH'
   DEFAULT_ROLE=REPORTER
   DEFAULT_NAMESPACE='AIRBNB.DEV'
@@ -137,12 +128,13 @@ EQIDAQAB
 
 GRANT ROLE REPORTER TO USER PRESET;
 GRANT ROLE REPORTER TO ROLE ACCOUNTADMIN;
-GRANT ALL ON WAREHOUSE COMPUTE_WH TO ROLE REPORTER;
+GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE REPORTER;
 GRANT USAGE ON DATABASE AIRBNB TO ROLE REPORTER;
 GRANT USAGE ON ALL SCHEMAS IN DATABASE AIRBNB to ROLE REPORTER;
 GRANT USAGE ON FUTURE SCHEMAS IN DATABASE AIRBNB to ROLE REPORTER;
 GRANT SELECT ON ALL TABLES IN SCHEMA AIRBNB.DEV to ROLE REPORTER;
 GRANT SELECT ON FUTURE TABLES IN SCHEMA AIRBNB.DEV to ROLE REPORTER;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA AIRBNB.DEV TO ROLE REPORTER;
 
 -- ============================================================
 -- Step 3: Importing AIRSTATS Capstone Tables
@@ -158,7 +150,7 @@ CREATE SCHEMA IF NOT EXISTS RAW;
 USE SCHEMA RAW;
 
 -- AIRPORTS: Global airport data (~72K rows)
-CREATE OR REPLACE TABLE airports (
+CREATE TABLE IF NOT EXISTS airports (
     id                  INTEGER,
     ident               STRING,
     type                STRING,
@@ -187,7 +179,7 @@ COPY INTO airports (id, ident, type, name, latitude_deg, longitude_deg,
     FILE_FORMAT = (TYPE = 'CSV' SKIP_HEADER = 1 FIELD_OPTIONALLY_ENCLOSED_BY = '"');
 
 -- AIRPORT_COMMENTS: User comments about airports (fact table with timestamps)
-CREATE OR REPLACE TABLE airport_comments (
+CREATE TABLE IF NOT EXISTS airport_comments (
     id                  INTEGER,
     thread_ref          INTEGER,
     airport_ref         INTEGER,
@@ -205,7 +197,7 @@ COPY INTO airport_comments (id, thread_ref, airport_ref, airport_ident,
     FILE_FORMAT = (TYPE = 'CSV' SKIP_HEADER = 1 FIELD_OPTIONALLY_ENCLOSED_BY = '"');
 
 -- RUNWAYS: Runway information (~44K rows) - joins to airports via airport_ref/airport_ident
-CREATE OR REPLACE TABLE runways (
+CREATE TABLE IF NOT EXISTS runways (
     id                          INTEGER,
     airport_ref                 INTEGER,
     airport_ident               STRING,

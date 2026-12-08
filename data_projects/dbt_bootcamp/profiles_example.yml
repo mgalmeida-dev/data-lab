@@ -1,0 +1,13 @@
+airbnb:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "<account>"
+      user: dbt
+      role: TRANSFORM
+      database: AIRBNB
+      warehouse: COMPUTE_WH
+      threads: 4
+      private_key_path: "<key_path>"
+      private_key_passphrase: "{{ env_var('DBT_ENV_SECRET_KEY_PASSPHRASE') }}"
