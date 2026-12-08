@@ -3,3 +3,9 @@
 
 # Sensitive files
 /secrets/
+
+# dbt generated files
+logs/
+target/
+dbt_packages/
+.user.yml
